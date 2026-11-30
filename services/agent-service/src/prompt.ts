@@ -2,18 +2,21 @@ import type { Catalog } from './catalog.js';
 import { ALLOWED_ACTIONS } from './validate.js';
 
 /** Changes whenever the prompt text changes; logged with every generated view (E5-S2). */
-export const PROMPT_VERSION = '2026-11-25.2';
+export const PROMPT_VERSION = '2026-11-27.1';
 
 /**
- * What the views can bind to: the shape of the app's data model (frontend mock-data.ts until
- * E4-S1), never its values. The model never sees balances or transactions.
+ * What the views can bind to: the shape of the app's data model (frontend
+ * src/app/data/data-model.ts, built from the accounts and orders services), never its values.
+ * The model never sees balances or transactions.
  */
 export const DATA_PATHS = `
 - /user/name: text
-- /totals/balance, /totals/cash, /totals/invested, /totals/todayChange: numbers in USD (use format "currency")
-- /accounts: list of { id, name, type, balance (USD), currency }
-- /orders: list of { id, placed (date), symbol, side ("Buy"/"Sell"), quantity, total (USD), status }
-- /spending: { month (text), total, rent, groceries, transport, eatingOut, other } (USD)
+- /totals/balance, /totals/cash, /totals/invested, /totals/owed, /totals/todayChange: numbers in USD (use format "currency")
+- /accounts: list of { id, name, type (for example "Checking", "Savings", "Brokerage", "Credit card"), provider (the bank), balance (USD; negative when owed), available (USD), currency }
+- /orders: list of { id, placed (date), symbol, side ("Buy"/"Sell"), type ("Market"/"Limit"), quantity, total (USD), status ("pending", "partially filled", "filled", "cancelled", "rejected") }
+- /recentOrders: the five newest /orders
+- /spending: { month (text), total, rent, groceries, transport, eatingOut, other } (USD, this month)
+- /summary/asOf: text, when the data was last refreshed
 - /ui/...: free for UI state, for example the row the user picked (Table "selection": {"path": "/ui/account"})
 `.trim();
 

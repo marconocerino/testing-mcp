@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { UiAppLayoutComponent, UiAvatarComponent, UiBadgeComponent, UiNavLinkComponent, UiStackComponent } from '@app/ui';
-import { SURFACE_DATA } from '../data/mock-data';
+import { DataModelService } from '../data/data-model.service';
 import { DEV_ROUTES } from '../dev/dev.routes';
 
 /**
@@ -27,7 +27,7 @@ import { DEV_ROUTES } from '../dev/dev.routes';
           </ui-stack>
         </nav>
         <span class="ui-spacer"></span>
-        <ui-avatar [name]="userName" />
+        <ui-avatar [name]="userName()" />
       </ng-container>
 
       <ng-content />
@@ -35,8 +35,9 @@ import { DEV_ROUTES } from '../dev/dev.routes';
   `,
 })
 export class ShellComponent {
-  /** The signed-in user; the mock user until SSO (E3-S1, deferred). */
-  protected readonly userName = String((inject(SURFACE_DATA)()['user'] as { name?: string } | undefined)?.name ?? '');
+  private readonly data = inject(DataModelService);
+  /** The user, as the accounts service knows them; a mock user until SSO (E3-S1, deferred). */
+  protected readonly userName = computed(() => String((this.data.model()?.['user'] as { name?: string } | undefined)?.name ?? ''));
   /** The default views, then the tab where the user builds their own. */
   protected readonly tabs = [
     { to: '/dashboard', label: 'Dashboard' },

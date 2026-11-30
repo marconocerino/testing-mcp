@@ -3,7 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideA2Ui } from '@a2ui/angular';
 import { a2uiConfig, CATALOG_ID } from '../catalog/catalog';
 import { provideCatalogRenderer } from '../catalog/catalog-renderer.service';
-import { SURFACE_DATA } from '../data/mock-data';
+import { DataModelService } from '../data/data-model.service';
+import { provideTestData } from '../data/testing/test-data';
 import { A2uiMessage, AgentTransport, provideAgentTransport } from '../transport/agent-transport';
 import { MOCK_TRANSPORT_OPTIONS, MockTransport } from '../transport/mock-transport';
 import { ActionRouter, provideActionHandlers } from './action-router';
@@ -30,7 +31,7 @@ describe('E3-S4: surface host and action router', () => {
   let warnings: ReturnType<typeof vi.spyOn>;
   const handled: string[] = [];
 
-  beforeEach(() => {
+  beforeEach(async () => {
     handled.length = 0;
     errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -41,11 +42,12 @@ describe('E3-S4: surface host and action router', () => {
         provideCatalogRenderer(),
         provideAgentTransport(MockTransport),
         { provide: MOCK_TRANSPORT_OPTIONS, useValue: { delayMs: 0 } },
-        { provide: SURFACE_DATA, useValue: () => ({ account: { name: 'Everyday' }, ui: {} }) },
+        provideTestData(() => ({ account: { name: 'Everyday' }, ui: {} })),
         provideActionHandlers({ viewAll: (a) => void handled.push(`viewAll:${JSON.stringify(a.context)}`), askAgent: 'agent' }),
       ],
     });
     session = TestBed.inject(SurfaceSessionService);
+    await TestBed.inject(DataModelService).load();
   });
 
   afterEach(() => {

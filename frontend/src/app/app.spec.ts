@@ -9,7 +9,7 @@ import { DEV_ROUTES } from './dev/dev.routes';
 import { a2uiConfig } from './catalog/catalog';
 import { provideCatalogRenderer } from './catalog/catalog-renderer.service';
 import { ACCOUNT_CARD_SPEC, MOCK_DATA, SURFACE_ID } from './spec/account-card.a2ui';
-import { SURFACE_DATA } from './data/mock-data';
+import { provideTestData } from './data/testing/test-data';
 import { SurfaceHostComponent } from './surface/surface-host.component';
 import { SurfaceSessionService } from './surface/surface-session.service';
 import { A2uiMessage, provideAgentTransport } from './transport/agent-transport';
@@ -30,7 +30,7 @@ describe('E0-S1: library component renders from a hand-written A2UI spec', () =>
         provideCopilotKit({}),
         provideAgentTransport(MockTransport),
         // This spec brings its own data (MOCK_DATA below).
-        { provide: SURFACE_DATA, useValue: () => ({}) },
+        provideTestData(() => ({})),
       ],
     });
   });
@@ -78,13 +78,18 @@ describe('E0-S1: library component renders from a hand-written A2UI spec', () =>
 describe('routes', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), provideA2Ui(a2uiConfig()), provideCatalogRenderer(), provideAgentTransport(MockTransport), provideTestCopilotKit(), provideCopilotChatConfiguration({ agentId: TRADING_AGENT_ID })],
+      providers: [provideRouter(routes), provideA2Ui(a2uiConfig()), provideCatalogRenderer(), provideAgentTransport(MockTransport), provideTestCopilotKit(), provideCopilotChatConfiguration({ agentId: TRADING_AGENT_ID }), provideTestData()],
     });
   });
 
   it('opens the dashboard at /', async () => {
     const harness = await RouterTestingHarness.create('/');
     expect(TestBed.inject(Router).url).toBe('/dashboard');
+    for (let i = 0; i < 3; i++) {
+      await harness.fixture.whenStable();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    harness.detectChanges();
     expect(harness.routeNativeElement?.textContent).toContain('Dashboard');
   });
 

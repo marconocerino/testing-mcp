@@ -9,8 +9,8 @@ Every backend component is its own microservice in its own folder, with its own 
 | Folder | What it is | Stack | Port |
 | --- | --- | --- | --- |
 | [frontend/](frontend/) | Angular app: shell, A2UI surface, catalog adapters, `@app/ui` contract | Angular 21, `@a2ui/angular` 0.14.0 | 4200 |
-| [services/accounts-service/](services/accounts-service/) | Accounts, balances, transactions (mock) | Spring Boot 4.2, Java 21 | 8081 |
-| [services/orders-service/](services/orders-service/) | Order preview, paper trading, list, cancel (mock) | Spring Boot 4.2, Java 21 | 8082 |
+| [services/accounts-service/](services/accounts-service/) | Accounts, balances, transactions behind a `BankDataProvider` (mock now, Akoya later) | Spring Boot 4.2, Java 21 | 8081 |
+| [services/orders-service/](services/orders-service/) | Order preview, paper-trading placement, list, cancel | Spring Boot 4.2, Java 21 | 8082 |
 | [services/agent-service/](services/agent-service/) | Generates A2UI specs on the internal LLM (E5) | Placeholder, language undecided | |
 | [services/mcp-server/](services/mcp-server/) | MCP App for Microsoft 365 Copilot (E8) | Placeholder, language undecided | |
 
@@ -32,11 +32,20 @@ All data is mock data until security and compliance sign off (CLAUDE.md rule 6).
 
 **Catalog gallery (dev only):** with `npx ng serve`, open http://localhost:4200/dev/catalog to see every catalog component rendered from the sample specs in `frontend/src/app/dev/catalog-gallery/samples/`. Production builds, including the compose image, leave the page out.
 
-Requirements: Node `^22.12.0` (`frontend/.nvmrc`), JDK 21 (Amazon Corretto) for running services outside Docker, Docker for compose.
+Requirements: Node `^22.12.0` (`frontend/.nvmrc`), JDK 21 (Amazon Corretto) for running services outside Docker, Docker for compose. Without a local JDK 21, run Maven in a container: `docker run --rm -v "$PWD":/src -v ~/.m2:/root/.m2 -w /src maven:3.9-amazoncorretto-21-alpine ./mvnw verify` from the service's folder.
 
 ## Screens
 
-Tabs: **Dashboard**, **Accounts** and **Orders** are hand-authored A2UI specs (`frontend/src/app/screens/specs/*.json`) rendered with the catalog; **Build a view** is where the user asks the assistant for their own view. All data is mock (`frontend/src/app/data/mock-data.ts`) until the domain services (E2) are connected. The default tabs work without any backend.
+Tabs: **Dashboard**, **Accounts** and **Orders** are hand-authored A2UI specs (`frontend/src/app/screens/specs/*.json`) rendered with the catalog; **Build a view** is where the user asks the assistant for their own view.
+
+Data comes from the domain services: the frontend calls `/api/<resource>` on its own origin, and the dev proxy (`frontend/proxy.conf.json`) or nginx in Docker forwards it to the accounts service (8081) or the orders service (8082). Both serve mock data only. So the tabs need both services running, for example:
+
+```sh
+docker compose up --build -d accounts-service orders-service   # or ./mvnw spring-boot:run in each
+cd frontend && npx ng serve                                      # http://localhost:4200
+```
+
+The app acts as the mock user `user-1` (header `X-User-Id`; `CURRENT_USER_ID` in `frontend/src/app/data/domain-api.ts`) until SSO. `user-2` and `user-3` also exist; `user-3` has a bank whose consent expired.
 
 ## Generative UI (MVP)
 

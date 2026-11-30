@@ -1,0 +1,304 @@
+openapi: 3.0.3
+info:
+  title: Accounts service
+  version: 1.0.0
+  description: |
+    Accounts, balances and transactions for the calling user (E2-S1). Read-only.
+
+    The schema is our own normalized model, close to FDX (Financial Data Exchange) concepts and
+    independent of any bank or aggregator. Data comes from a `BankDataProvider`: a mock in v1;
+    a later adapter serves the same API from Akoya. Mock data only (CLAUDE.md rule 6).
+
+    Every request is scoped to the calling user. Until SSO is added the user comes from the
+    `X-User-Id` header; another user's account answers 403.
+
+    List endpoints are partial by design: a bank that can't be read (for example an expired
+    consent) is listed in `unavailableConnections`, and the other banks' data is still returned.
+
+    Errors are RFC 9457 problem details with a `code`.
+servers:
+  - url: /
+tags:
+  - name: accounts
+paths:
+  /customers/current:
+    get:
+      tags: [accounts]
+      operationId: getCurrentCustomer
+      summary: The calling user as their bank knows them.
+      parameters: [ { $ref: '#/components/parameters/UserId' }, { $ref: '#/components/parameters/InteractionType' } ]
+      responses:
+        '200': { description: The customer., content: { application/json: { schema: { $ref: '#/components/schemas/Customer' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /connections:
+    get:
+      tags: [accounts]
+      operationId: getConnections
+      summary: The user's linked banks and the state of each consent.
+      parameters: [ { $ref: '#/components/parameters/UserId' }, { $ref: '#/components/parameters/InteractionType' } ]
+      responses:
+        '200': { description: The connections., content: { application/json: { schema: { $ref: '#/components/schemas/Connections' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /accounts:
+    get:
+      tags: [accounts]
+      operationId: getAccounts
+      summary: Every account the user shared, across all linked banks.
+      parameters: [ { $ref: '#/components/parameters/UserId' }, { $ref: '#/components/parameters/InteractionType' } ]
+      responses:
+        '200': { description: The accounts., content: { application/json: { schema: { $ref: '#/components/schemas/Accounts' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /accounts/{accountId}:
+    get:
+      tags: [accounts]
+      operationId: getAccount
+      summary: One account.
+      parameters: [ { $ref: '#/components/parameters/UserId' }, { $ref: '#/components/parameters/InteractionType' }, { $ref: '#/components/parameters/AccountId' } ]
+      responses:
+        '200': { description: The account., content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /balances:
+    get:
+      tags: [accounts]
+      operationId: getBalances
+      summary: Balances of every account, fetched per bank in one call each.
+      parameters: [ { $ref: '#/components/parameters/UserId' }, { $ref: '#/components/parameters/InteractionType' } ]
+      responses:
+        '200': { description: The balances., content: { application/json: { schema: { $ref: '#/components/schemas/Balances' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /accounts/{accountId}/balance:
+    get:
+      tags: [accounts]
+      operationId: getAccountBalance
+      summary: One account's balance, with currency and as-of time.
+      parameters: [ { $ref: '#/components/parameters/UserId' }, { $ref: '#/components/parameters/InteractionType' }, { $ref: '#/components/parameters/AccountId' } ]
+      responses:
+        '200': { description: The balance., content: { application/json: { schema: { $ref: '#/components/schemas/Balance' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /accounts/{accountId}/transactions:
+    get:
+      tags: [accounts]
+      operationId: getAccountTransactions
+      summary: An account's transactions in a date window, newest first, one page at a time.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/InteractionType'
+        - $ref: '#/components/parameters/AccountId'
+        - { name: from, in: query, required: false, description: 'First day, inclusive (transaction date). Default: 29 days before `to`.', schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: 'Last day, inclusive. Default: today.', schema: { type: string, format: date } }
+        - { name: cursor, in: query, required: false, description: 'The `nextCursor` of the previous page, with the same `from` and `to`.', schema: { type: string } }
+        - { name: limit, in: query, required: false, description: Page size., schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200': { description: One page of transactions., content: { application/json: { schema: { $ref: '#/components/schemas/Transactions' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /summary:
+    get:
+      tags: [accounts]
+      operationId: getSummary
+      summary: Totals across the user's accounts (cash, invested, owed) and today's net change.
+      parameters: [ { $ref: '#/components/parameters/UserId' }, { $ref: '#/components/parameters/InteractionType' } ]
+      responses:
+        '200': { description: The summary., content: { application/json: { schema: { $ref: '#/components/schemas/Summary' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /spending:
+    get:
+      tags: [accounts]
+      operationId: getSpending
+      summary: Money spent in a calendar month by category (transfers, investments and income left out).
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/InteractionType'
+        - { name: month, in: query, required: false, description: 'Month as YYYY-MM. Default: the current month.', schema: { type: string, pattern: '^\d{4}-\d{2}$' } }
+      responses:
+        '200': { description: The spending., content: { application/json: { schema: { $ref: '#/components/schemas/Spending' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+components:
+  parameters:
+    UserId:
+      name: X-User-Id
+      in: header
+      required: true
+      description: The calling user (MVP stand-in for SSO; see docs/decisions.md).
+      schema: { type: string, pattern: '^[A-Za-z0-9._-]{1,64}$' }
+    InteractionType:
+      name: X-Interaction-Type
+      in: header
+      required: false
+      description: Whether a person is waiting (`user`, the default) or it's a background job (`batch`). Passed on to the bank-data provider.
+      schema: { type: string, enum: [user, batch] }
+    AccountId:
+      name: accountId
+      in: path
+      required: true
+      description: Our opaque account id, from `GET /accounts`.
+      schema: { type: string }
+  responses:
+    Problem:
+      description: An error.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Money:
+      type: number
+      description: An amount in the item's `currency`, with two decimals.
+    Currency:
+      type: string
+      description: ISO 4217 code.
+      pattern: '^[A-Z]{3}$'
+    Problem:
+      type: object
+      required: [status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        code:
+          type: string
+          enum: [INVALID_REQUEST, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONSENT_EXPIRED, RATE_LIMITED, PROVIDER_UNAVAILABLE, INTERNAL]
+          description: CONSENT_EXPIRED means the user must reconnect that bank.
+    ConnectionIssue:
+      type: object
+      required: [connectionId, providerName, code, message]
+      properties:
+        connectionId: { type: string }
+        providerName: { type: string }
+        code: { type: string, enum: [CONSENT_EXPIRED, PROVIDER_UNAVAILABLE, RATE_LIMITED, ACCOUNT_NOT_FOUND] }
+        message: { type: string }
+    UnavailableConnections:
+      type: array
+      description: Banks that could not be read for this response; their data is missing from it.
+      items: { $ref: '#/components/schemas/ConnectionIssue' }
+    Customer:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+    Connection:
+      type: object
+      required: [id, providerId, providerName, status]
+      properties:
+        id: { type: string }
+        providerId: { type: string }
+        providerName: { type: string }
+        status: { type: string, enum: [ACTIVE, CONSENT_EXPIRED] }
+    Connections:
+      type: object
+      required: [connections]
+      properties:
+        connections: { type: array, items: { $ref: '#/components/schemas/Connection' } }
+    Account:
+      type: object
+      required: [id, connectionId, providerName, displayName, category, type, currency, status]
+      properties:
+        id: { type: string, description: Opaque; use it in the other endpoints. }
+        connectionId: { type: string }
+        providerName: { type: string, description: The bank. }
+        displayName: { type: string }
+        maskedNumber: { type: string, description: 'Last digits only, for example "••4821".' }
+        category: { type: string, enum: [DEPOSIT, INVESTMENT, LOAN, LINE_OF_CREDIT] }
+        type: { type: string, enum: [CHECKING, SAVINGS, MONEY_MARKET, CD, BROKERAGE, RETIREMENT, CREDIT_CARD, MORTGAGE, LOAN, OTHER] }
+        currency: { $ref: '#/components/schemas/Currency' }
+        status: { type: string, enum: [OPEN, CLOSED] }
+    Accounts:
+      type: object
+      required: [accounts, unavailableConnections]
+      properties:
+        accounts: { type: array, items: { $ref: '#/components/schemas/Account' } }
+        unavailableConnections: { $ref: '#/components/schemas/UnavailableConnections' }
+    Balance:
+      type: object
+      required: [accountId, current, currency, asOf]
+      properties:
+        accountId: { type: string }
+        current:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: Posted balance. For loans and lines of credit, the amount owed.
+        available:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: What can be spent now (current minus pending debits, or credit left). Absent for investment accounts.
+        currency: { $ref: '#/components/schemas/Currency' }
+        asOf: { type: string, format: date-time, description: When the bank last refreshed it. }
+    Balances:
+      type: object
+      required: [balances, unavailableConnections]
+      properties:
+        balances: { type: array, items: { $ref: '#/components/schemas/Balance' } }
+        unavailableConnections: { $ref: '#/components/schemas/UnavailableConnections' }
+    Transaction:
+      type: object
+      required: [id, accountId, transactionDate, description, amount, direction, signedAmount, status]
+      properties:
+        id: { type: string, description: Unique within the account. }
+        accountId: { type: string }
+        transactionDate: { type: string, format: date }
+        postedDate: { type: string, format: date, description: Absent while pending. }
+        description: { type: string }
+        amount:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: Always positive; see `direction`.
+        direction: { type: string, enum: [DEBIT, CREDIT], description: 'DEBIT is money out, CREDIT money in.' }
+        signedAmount:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: Positive for money in, negative for money out.
+        status: { type: string, enum: [PENDING, POSTED] }
+        category: { type: string, enum: [INCOME, TRANSFER, HOUSING, GROCERIES, DINING, TRANSPORT, UTILITIES, SHOPPING, HEALTH, INVESTMENT, FEES_AND_INTEREST, OTHER] }
+        runningBalance:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: Balance after this transaction, when the bank provides it. Absent for pending ones.
+    Transactions:
+      type: object
+      required: [transactions]
+      properties:
+        transactions: { type: array, items: { $ref: '#/components/schemas/Transaction' } }
+        nextCursor: { type: string, description: Absent on the last page. }
+    Summary:
+      type: object
+      required: [currency, totalBalance, cash, invested, owed, todayChange, asOf, unavailableConnections]
+      properties:
+        currency: { $ref: '#/components/schemas/Currency' }
+        totalBalance: { allOf: [ { $ref: '#/components/schemas/Money' } ], description: Cash plus invested minus owed. }
+        cash: { allOf: [ { $ref: '#/components/schemas/Money' } ], description: Deposit accounts. }
+        invested: { allOf: [ { $ref: '#/components/schemas/Money' } ], description: Investment accounts. }
+        owed: { allOf: [ { $ref: '#/components/schemas/Money' } ], description: Loans and lines of credit. }
+        todayChange: { allOf: [ { $ref: '#/components/schemas/Money' } ], description: 'Net money in and out today, pending included.' }
+        asOf: { type: string, format: date-time, description: The oldest balance's as-of time. }
+        unavailableConnections: { $ref: '#/components/schemas/UnavailableConnections' }
+    Spending:
+      type: object
+      required: [month, currency, total, categories, unavailableConnections]
+      properties:
+        month: { type: string, description: YYYY-MM }
+        currency: { $ref: '#/components/schemas/Currency' }
+        total: { $ref: '#/components/schemas/Money' }
+        categories:
+          type: array
+          description: Largest first.
+          items:
+            type: object
+            required: [category, amount]
+            properties:
+              category: { type: string }
+              amount: { $ref: '#/components/schemas/Money' }
+        unavailableConnections: { $ref: '#/components/schemas/UnavailableConnections' }

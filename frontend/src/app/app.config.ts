@@ -1,10 +1,13 @@
 import { ApplicationConfig, inject, provideBrowserGlobalErrorListeners, provideEnvironmentInitializer } from '@angular/core';
+import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideA2Ui } from '@a2ui/angular';
 import { provideRouter } from '@angular/router';
 import { provideCopilotChatConfiguration, provideCopilotKit } from '@copilotkit/angular';
 import { routes } from './app.routes';
 import { a2uiConfig } from './catalog/catalog';
 import { provideCatalogRenderer } from './catalog/catalog-renderer.service';
+import { DataModelService } from './data/data-model.service';
+import { userHeaderInterceptor } from './data/domain-api';
 import { provideScreenActions } from './screens/screen-actions';
 import { provideActionHandlers } from './surface/action-router';
 import { SurfaceSessionService } from './surface/surface-session.service';
@@ -15,6 +18,10 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
+    // Domain services (accounts, orders) over HTTP, same-origin under /api (E4-S1).
+    provideHttpClient(withFetch(), withInterceptors([userHeaderInterceptor])),
+    // Start loading the data model at boot, so every view (default or generated) gets it early.
+    provideEnvironmentInitializer(() => void inject(DataModelService).load()),
     provideA2Ui(a2uiConfig()),
     provideCatalogRenderer(),
     // The agent connection, through the CopilotKit runtime (E5-S4). For demos and work without

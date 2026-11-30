@@ -17,6 +17,7 @@
 		<java.version>21</java.version>
 		<spotless.version>3.12.0</spotless.version>
 		<palantir-java-format.version>2.103.0</palantir-java-format.version>
+		<swagger-request-validator.version>3.0.0</swagger-request-validator.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -45,6 +46,13 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<!-- Contract tests: every API response is checked against src/main/resources/static/openapi.yaml. -->
+		<dependency>
+			<groupId>com.atlassian.oai</groupId>
+			<artifactId>swagger-request-validator-mockmvc</artifactId>
+			<version>${swagger-request-validator.version}</version>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
